@@ -159,6 +159,9 @@ func (r *Runtime) searchKnowledge(ctx context.Context, query string) ([]knowledg
 
 func (r *Runtime) recordScientificClaim(agentID, taskID string, input findingArguments) ([]string, error) {
 	if input.PaperID == "" {
+		if input.ClaimType != "" || input.Page != "" || input.Section != "" {
+			return nil, errors.New("paper_id is required when claim_type, page, or section is set")
+		}
 		return input.Evidence, nil
 	}
 	if r.science == nil || r.science.knowledge == nil {

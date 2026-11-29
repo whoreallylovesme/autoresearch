@@ -4,6 +4,12 @@
 
 An agent combines identity, role, model provider or external backend, system prompt, tool registry, durable task and mailbox references, memory policy, permissions, lifecycle, and budget allocation. Native agents use a provider tool-call loop. External backends are adapters behind `AgentBackend`; they do not receive direct storage access.
 
+## Default prompt contract
+
+The default role prompts define research responsibilities, tool-use workflow, evidence classification, failure recovery, and concise handoff. They do not enforce permissions, budgets, retries, session isolation, or verification; those remain deterministic runtime/provider policies. The Chief receives the objective, restrictions, completion criteria, and deliverables, while workers receive their delegated task context. Hosted providers use native tool schemas, while the native Kimi adapter alone owns its JSON tool envelope. No role prompt depends on provider-specific wire syntax.
+
+Each default prompt has semantic contract tests covering its required operational guidance, no fixed task/retry quotas, and no unsupported capability claims. Embedded scaffold prompts are byte-identical to the repository defaults so `researchctl init` does not create stale behavior.
+
 ## Provider and backend interfaces
 
 ```go

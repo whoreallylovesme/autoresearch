@@ -1,6 +1,6 @@
 # Development Progress
 
-Last updated: 2026-11-27
+Last updated: 2026-11-30
 
 ## Current status
 
@@ -75,6 +75,12 @@ The control center, Go API, CLI, and deployment now require a shared high-entrop
 UI login uses expiring server-side NiceGUI sessions with independent startup signing secrets, finite SameSite=Strict cookies, bounded login throttling/body size, exact Host/Origin policies, callback/client/SSE revocation, and private storage. Token rotation uses a fresh bootstrap copy and coordinated daemon/UI restart. Production secrets are UID-owned with mode `0400` or `0600`; only daemon/UI receive them. `docs/adr/0007-single-operator-authentication.md` records the tradeoff.
 
 Verification includes Go startup/REST/SSE/redirect/ownership failures, Python session/CSRF/body-limits/revocation/lifecycle cases, browser login/logout and a second-client revocation flow, deployment shell suites, model cache regression, local-model execution, and both Compose profiles. Real `ui.run`, default Compose, and native Kimi Compose health and authenticated daemon checks passed. No external provider credentials or subscription-backed prompts were used. OIDC, RBAC, and a managed public HTTPS proxy remain outside this change.
+
+## Default agent prompt improvement
+
+All five default prompts now contain concise role-specific workflows, evidence labels, bounded recovery, and handoff guidance. Chief criteria/deliverables are propagated into the actual provider assignment. Root and embedded scaffold prompts are byte-identical, and semantic tests protect operational contracts without brittle full-text goldens. Citation and reprioritization tool schemas now match their handlers. No developer workspace capability or finalization rule was invented through prompt text.
+
+Verification covers prompt resolution/delivery, root/scaffold parity, tool-schema compatibility, full Go race/integration tests, and deterministic research demos. No paid or subscription-backed model evaluation was performed; passing scripted tests are not evidence of live-model prompt compliance.
 
 ## Handoff
 
