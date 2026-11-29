@@ -31,6 +31,7 @@ The canonical CI workflow runs `go vet`, `go test -race -shuffle=on ./...`, inte
 
 - Strict configuration, unknown fields, cycles, references, capabilities, and snapshots.
 - Provider cancellation, retries, throttling, malformed responses, and usage.
+- Default/custom prompt loading, role-specific operational contracts, scaffold parity, and delivery as the first system message. Semantic tests validate runtime support, not real-model prompt compliance.
 - Scheduler dependencies, priorities, leases, retries, duplicate suppression, and backpressure.
 - Concurrent budget reservations, reconciliation, exhaustion, and finalization reserve.
 - Message persistence, event ordering, idempotency, and reconnect.

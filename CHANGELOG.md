@@ -41,6 +41,9 @@ All notable changes are documented here. The project follows Semantic Versioning
 
 ### Changed
 
+- Expanded default scientific-agent prompts with role-specific planning, evidence, recovery, and handoff workflows while keeping provider protocol and runtime enforcement separate.
+- Chief assignments now include configured completion criteria and deliverables; citation fields and task reprioritization have matching advertised tool schemas.
+
 - Consolidated shared ID, retry, capability, pacing, accounting, persistence, artifact, graph, test, and model-bootstrap logic into focused package-local or narrowly scoped helpers.
 - Hardened executor Job.ID path validation, pre-read artifact limits, capability immutability, graph snapshot isolation, and budget recovery/persistence-failure handling.
 - Unified initial and live web graph conversion, reused canonical Make targets in CI, and removed redundant browser/Compose setup duplication.

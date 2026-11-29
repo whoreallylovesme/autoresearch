@@ -116,6 +116,8 @@ Do not infer capabilities from a model name. Validate them against official prov
 
 An agent definition selects a role, model reference, prompt, tool allowlist, context policy, permissions, and optional resource limits. Roles are behavior and tool policy, not separate infrastructure privileges. The Chief Scientist cannot grant itself a tool or change executor policy.
 
+`prompt.type: default` with an empty path resolves `prompts/<role>.md` relative to the repository configuration. `custom` loads the explicitly referenced prompt. The SHA-256 hash of every referenced prompt file is included in the configuration snapshot; prompt text itself is not stored as a snapshot field. Embedded copies used by `researchctl init` are tested for byte parity. Chief assignments include the configured completion criteria and deliverables alongside the objective and restrictions; provider adapters remain responsible for their own tool-call protocol.
+
 ## Task contract
 
 Tasks reference objective, completion criteria, restrictions, deliverables, and verification configuration. Paths resolve relative to the task file. Natural-language criteria guide the supervisor; machine-verifiable criteria gate objective completion.

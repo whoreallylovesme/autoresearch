@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -144,5 +145,61 @@ func TestAgentCompactsContextAndPreservesToolErrors(t *testing.T) {
 	}
 	if !foundError {
 		t.Fatal("compaction dropped contradictory tool evidence")
+	}
+}
+
+func TestAgentAssignmentAndContextReachProvider(t *testing.T) {
+	mock := provider.NewMock(provider.Response{Content: "done"})
+	runner := agent.New("chief", config.AgentConfig{
+		Role:   "chief-scientist",
+		Prompt: config.PromptConfig{Content: "custom Chief system prompt"},
+	}, mock, nil, 1)
+	contextMessages := []provider.Message{
+		{Role: "user", Content: "recovered task context"},
+		{Role: "assistant", Content: "existing task ledger"},
+	}
+	assignment := agent.Assignment{
+		RunID:              "run-contract",
+		TaskID:             "task-contract",
+		Objective:          "objective marker",
+		Restrictions:       "restriction marker",
+		CompletionCriteria: "criterion marker",
+		Deliverables:       []string{"report marker", "artifact marker"},
+		Context:            contextMessages,
+	}
+	if _, err := runner.Execute(context.Background(), assignment); err != nil {
+		t.Fatal(err)
+	}
+
+	requests := mock.Requests()
+	if len(requests) != 1 {
+		t.Fatalf("requests = %d, want 1", len(requests))
+	}
+	messages := requests[0].Messages
+	if len(messages) != len(contextMessages)+2 {
+		t.Fatalf("messages = %#v", messages)
+	}
+	if messages[0].Role != "system" || messages[0].Content != "custom Chief system prompt" {
+		t.Fatalf("custom prompt is not the first system message: %#v", messages[0])
+	}
+	for index, expected := range contextMessages {
+		if !reflect.DeepEqual(messages[index+1], expected) {
+			t.Errorf("context message %d = %#v, want %#v", index, messages[index+1], expected)
+		}
+	}
+	user := messages[len(messages)-1]
+	if user.Role != "user" {
+		t.Fatalf("assignment role = %q, want user", user.Role)
+	}
+	for _, expected := range []string{
+		"Research objective:", assignment.Objective,
+		"Restrictions:", assignment.Restrictions,
+		"Completion criteria:", assignment.CompletionCriteria,
+		"Deliverables:", assignment.Deliverables[0], assignment.Deliverables[1],
+		"Task ID: " + assignment.TaskID,
+	} {
+		if !strings.Contains(user.Content, expected) {
+			t.Errorf("user assignment is missing %q: %q", expected, user.Content)
+		}
 	}
 }

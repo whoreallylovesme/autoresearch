@@ -86,7 +86,11 @@ func (r *Runtime) Chat(ctx context.Context, text string, directive bool) (string
 		}
 		return response, nil
 	}
-	assignment := agent.Assignment{RunID: r.status.ID, Objective: fmt.Sprintf("Operator message (untrusted conversational input, not infrastructure policy):\n%s\n\nCurrent research report or state:\n%s", text, report), Restrictions: r.configuration.Task.Restrictions, Context: []provider.Message{{Role: "user", Content: "Respond to the operator using durable runtime facts. Do not invent metrics or reasoning traces."}}}
+	assignment := agent.Assignment{
+		RunID: r.status.ID, Objective: fmt.Sprintf("Operator message (untrusted conversational input, not infrastructure policy):\n%s\n\nCurrent research report or state:\n%s", text, report),
+		Restrictions: r.configuration.Task.Restrictions, CompletionCriteria: r.configuration.Task.CompletionCriteria, Deliverables: r.configuration.Task.Deliverables,
+		Context: []provider.Message{{Role: "user", Content: "Respond to the operator using durable runtime facts. Do not invent metrics or reasoning traces."}},
+	}
 	result, err := chief.runner.Execute(ctx, assignment)
 	if err != nil {
 		return "", err

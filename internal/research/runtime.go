@@ -134,7 +134,10 @@ func (r *Runtime) Run(ctx context.Context) error {
 	go r.maintenanceLoop(runContext)
 	var err error
 	for {
-		_, err = chief.runner.Execute(runContext, agent.Assignment{RunID: r.status.ID, Objective: r.configuration.Task.Objective, Restrictions: r.configuration.Task.Restrictions})
+		_, err = chief.runner.Execute(runContext, agent.Assignment{
+			RunID: r.status.ID, Objective: r.configuration.Task.Objective, Restrictions: r.configuration.Task.Restrictions,
+			CompletionCriteria: r.configuration.Task.CompletionCriteria, Deliverables: r.configuration.Task.Deliverables,
+		})
 		if err == nil && r.currentState() == StatePaused {
 			if err = r.waitForResume(runContext); err == nil {
 				continue

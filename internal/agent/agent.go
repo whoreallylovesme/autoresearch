@@ -20,11 +20,13 @@ type ToolDispatcher interface {
 }
 
 type Assignment struct {
-	RunID        string
-	TaskID       string
-	Objective    string
-	Restrictions string
-	Context      []provider.Message
+	RunID              string
+	TaskID             string
+	Objective          string
+	Restrictions       string
+	CompletionCriteria string
+	Deliverables       []string
+	Context            []provider.Message
 }
 
 type Result struct {
@@ -56,6 +58,14 @@ func (a *Agent) Execute(ctx context.Context, assignment Assignment) (Result, err
 	if assignment.Restrictions != "" {
 		user.WriteString("\n\nRestrictions:\n")
 		user.WriteString(assignment.Restrictions)
+	}
+	if assignment.CompletionCriteria != "" {
+		user.WriteString("\n\nCompletion criteria:\n")
+		user.WriteString(assignment.CompletionCriteria)
+	}
+	if len(assignment.Deliverables) > 0 {
+		user.WriteString("\n\nDeliverables:\n- ")
+		user.WriteString(strings.Join(assignment.Deliverables, "\n- "))
 	}
 	if assignment.TaskID != "" {
 		user.WriteString("\n\nTask ID: ")

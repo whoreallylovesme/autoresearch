@@ -317,8 +317,8 @@ func decode(arguments json.RawMessage, destination any) error {
 func toolDescription(name string) string {
 	descriptions := map[string]string{
 		"create_task": "Create a validated research task", "delegate_task": "Delegate a task to a configured worker role",
-		"query_knowledge": "Query structured findings and optionally wait for delegated tasks", "submit_finding": "Submit an evidence-linked finding",
-		"submit_criticism": "Submit independent scientific criticism", "get_budget_status": "Read budget state",
+		"query_knowledge": "Query structured findings and optionally wait for delegated tasks", "submit_finding": "Submit an evidence-linked finding; when claim_type, page, or section is set, paper_id is required",
+		"submit_criticism": "Submit independent scientific criticism; when claim_type, page, or section is set, paper_id is required", "get_budget_status": "Read budget state",
 		"finalize_research": "Finalize after all tasks and independent criticism are complete", "list_agents": "List agent states",
 		"get_agent_status": "Inspect one agent", "cancel_task": "Cancel a task", "send_message": "Send a structured message",
 	}
@@ -333,8 +333,8 @@ func toolSchema(name string) json.RawMessage {
 		"create_task":          `{"type":"object","required":["title","description","role","idempotency_key"],"properties":{"task_id":{"type":"string"},"title":{"type":"string"},"description":{"type":"string"},"role":{"type":"string"},"priority":{"type":"integer"},"dependencies":{"type":"array","items":{"type":"string"}},"idempotency_key":{"type":"string"}},"additionalProperties":false}`,
 		"delegate_task":        `{"type":"object","required":["title","description","role","idempotency_key"],"properties":{"task_id":{"type":"string"},"title":{"type":"string"},"description":{"type":"string"},"role":{"type":"string"},"priority":{"type":"integer"},"dependencies":{"type":"array","items":{"type":"string"}},"idempotency_key":{"type":"string"}},"additionalProperties":false}`,
 		"query_knowledge":      `{"type":"object","properties":{"query":{"type":"string"},"wait_for_tasks":{"type":"boolean"}},"additionalProperties":false}`,
-		"submit_finding":       `{"type":"object","required":["task_id","summary"],"properties":{"task_id":{"type":"string"},"summary":{"type":"string"},"evidence":{"type":"array","items":{"type":"string"}}},"additionalProperties":false}`,
-		"submit_criticism":     `{"type":"object","required":["task_id","summary"],"properties":{"task_id":{"type":"string"},"summary":{"type":"string"},"evidence":{"type":"array","items":{"type":"string"}}},"additionalProperties":false}`,
+		"submit_finding":       `{"type":"object","required":["task_id","summary"],"properties":{"task_id":{"type":"string"},"summary":{"type":"string"},"evidence":{"type":"array","items":{"type":"string"}},"paper_id":{"type":"string"},"claim_type":{"type":"string","enum":["paper_claim","interpretation","verified_conclusion","negative_result"]},"page":{"type":"string"},"section":{"type":"string"}},"additionalProperties":false}`,
+		"submit_criticism":     `{"type":"object","required":["task_id","summary"],"properties":{"task_id":{"type":"string"},"summary":{"type":"string"},"evidence":{"type":"array","items":{"type":"string"}},"paper_id":{"type":"string"},"claim_type":{"type":"string","enum":["paper_claim","interpretation","verified_conclusion","negative_result"]},"page":{"type":"string"},"section":{"type":"string"}},"additionalProperties":false}`,
 		"search_papers":        `{"type":"object","required":["query"],"properties":{"query":{"type":"string"},"limit":{"type":"integer"}},"additionalProperties":false}`,
 		"read_paper":           `{"type":"object","required":["paper_id"],"properties":{"paper_id":{"type":"string"}},"additionalProperties":false}`,
 		"register_hypothesis":  `{"type":"object","required":["id","description"],"properties":{"id":{"type":"string"},"description":{"type":"string"},"task_ids":{"type":"array","items":{"type":"string"}}},"additionalProperties":false}`,
@@ -342,6 +342,7 @@ func toolSchema(name string) json.RawMessage {
 		"request_verification": `{"type":"object","required":["experiment_id"],"properties":{"experiment_id":{"type":"string"}},"additionalProperties":false}`,
 		"inspect_artifact":     `{"type":"object","required":["experiment_id"],"properties":{"experiment_id":{"type":"string"}},"additionalProperties":false}`,
 		"get_agent_status":     `{"type":"object","required":["agent_id"],"properties":{"agent_id":{"type":"string"}},"additionalProperties":false}`,
+		"reprioritize_task":    `{"type":"object","required":["task_id","priority"],"properties":{"task_id":{"type":"string"},"priority":{"type":"integer"}},"additionalProperties":false}`,
 		"cancel_task":          `{"type":"object","required":["task_id"],"properties":{"task_id":{"type":"string"}},"additionalProperties":false}`,
 		"send_message":         `{"type":"object","required":["recipient","payload"],"properties":{"recipient":{"type":"string"},"payload":{"type":"object"}},"additionalProperties":false}`,
 	}
