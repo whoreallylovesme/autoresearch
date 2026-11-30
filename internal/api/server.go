@@ -46,6 +46,7 @@ func New(runtime *research.Runtime, token operatorauth.Token) (*Server, error) {
 	server.mux.HandleFunc("GET /api/v1/events/stream", server.stream)
 	server.mux.HandleFunc("GET /api/v1/report", server.report)
 	server.mux.HandleFunc("GET /api/v1/graph", server.graph)
+	server.mux.HandleFunc("GET /api/v1/trace/graph", server.traceGraph)
 	server.mux.HandleFunc("GET /api/v1/papers", server.papers)
 	server.mux.HandleFunc("GET /api/v1/experiments", server.experiments)
 	server.mux.HandleFunc("GET /api/v1/playback", server.playback)
@@ -216,7 +217,8 @@ func (s *Server) stream(writer http.ResponseWriter, request *http.Request) {
 	ticker := time.NewTicker(20 * time.Millisecond)
 	defer ticker.Stop()
 	for {
-		for _, event := range s.runtime.Events() {
+		events, state, dispatching := s.runtime.StreamSnapshot()
+		for _, event := range events {
 			if event.Sequence <= after {
 				continue
 			}
@@ -225,8 +227,7 @@ func (s *Server) stream(writer http.ResponseWriter, request *http.Request) {
 			after = event.Sequence
 			flusher.Flush()
 		}
-		state := s.runtime.Status().State
-		if state == research.StateCompleted || state == research.StateFailed || state == research.StateCancelled {
+		if !dispatching && (state == research.StateCompleted || state == research.StateFailed || state == research.StateCancelled) {
 			return
 		}
 		select {
@@ -270,6 +271,15 @@ func (s *Server) experiments(writer http.ResponseWriter, request *http.Request) 
 
 func (s *Server) graph(writer http.ResponseWriter, _ *http.Request) {
 	writeJSON(writer, http.StatusOK, s.runtime.Graph())
+}
+
+func (s *Server) traceGraph(writer http.ResponseWriter, request *http.Request) {
+	graph, err := s.runtime.TraceGraph(request.Context())
+	if err != nil {
+		writeError(writer, http.StatusInternalServerError, "read trace graph")
+		return
+	}
+	writeJSON(writer, http.StatusOK, graph)
 }
 
 func (s *Server) papers(writer http.ResponseWriter, request *http.Request) {

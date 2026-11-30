@@ -38,6 +38,7 @@ All notable changes are documented here. The project follows Semantic Versioning
 - Expiring server-side UI sessions with an independent startup signing secret, finite SameSite Strict cookies, exact Host/Origin controls, throttled login, callback/client/SSE revocation, and private NiceGUI storage. This release has one fully privileged operator identity; OIDC and RBAC are not yet implemented.
 - Isolated Compose operator-secret bootstrap that copies the token to UID `65532` with mode `0400` in a private volume mounted read-only only by `researchd` and `ui`.
 - Focused `make auth-test` deployment checks plus authentication-aware Go process, Python UI, Chromium, Compose, and native-Kimi acceptance coverage.
+- Approved decision-trace architecture and operator documentation for sanitized tool/cancellation events, a read-only event/snapshot projection and authenticated trace API, and the separate `/trace` control-center view. This documentation entry does not claim integrated runtime, UI, or browser acceptance.
 
 ### Changed
 

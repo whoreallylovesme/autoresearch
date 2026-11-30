@@ -89,7 +89,8 @@ function loadOperatorToken() {
           cytoscapeFactory = new Proxy(factory, {
             apply(target, thisArg, args) {
               const graph = Reflect.apply(target, thisArg, args);
-              window.__researchGraph = graph;
+              if (args[0]?.container?.id === 'decision-trace') window.__decisionTrace = graph;
+              else window.__researchGraph = graph;
               return graph;
             },
           });
@@ -162,6 +163,67 @@ function loadOperatorToken() {
     await page.evaluate(() => window.refreshResearchGraph());
     assert.deepEqual(await readGraph(), []);
     await page.unroute('**/internal/graph/elements');
+    await page.goto(`${baseURL}/trace`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#decision-trace canvas');
+    const traceRawResponse = await page.request.get(`${baseURL}/runtime/trace/graph`);
+    assert.equal(traceRawResponse.status(), 200);
+    await page.waitForFunction(() => window.__decisionTrace?.nodes().length > 0);
+    const traceRaw = await traceRawResponse.json();
+    assert.equal(traceRaw.schema_version, 1);
+    assert.ok(traceRaw.event_sequence > 0);
+    assert.ok(Array.isArray(traceRaw.success_path?.node_ids) && Array.isArray(traceRaw.success_path?.edge_ids));
+    for (const kind of ['research', 'task', 'experiment', 'conclusion']) {
+      assert.ok(traceRaw.nodes.some(node => node.kind === kind), `Missing ${kind} node`);
+    }
+    assert.ok(traceRaw.nodes.some(node => node.kind === 'tool_call' && node.actor === 'chief' && node.tool === 'finalize_research'));
+    assert.ok(traceRaw.nodes.some(node => node.kind === 'tool_call' && node.actor?.startsWith('worker-') && node.tool === 'search_papers'));
+    const criticDependencies = traceRaw.edges
+      .filter(edge => edge.kind === 'depends_on' && edge.target === 'task:full-research-critic')
+      .map(edge => edge.source)
+      .sort();
+    assert.deepEqual(criticDependencies, ['task:experiment-design', 'task:paper-autogen', 'task:paper-camel']);
+    const successfulNodes = traceRaw.nodes.filter(node => traceRaw.success_path.node_ids.includes(node.id));
+    const successfulEdges = traceRaw.edges.filter(edge => traceRaw.success_path.edge_ids.includes(edge.id));
+    assert.ok(successfulNodes.every(node => node.kind !== 'tool_call'));
+    assert.ok(successfulEdges.every(edge => edge.kind !== 'has_activity'));
+    assert.ok(traceRaw.edges.some(edge => edge.kind === 'depends_on' && edge.source && edge.target));
+
+    const traceNormalizedResponse = await page.request.get(`${baseURL}/internal/trace/elements`);
+    assert.equal(traceNormalizedResponse.status(), 200);
+    const traceNormalized = await traceNormalizedResponse.json();
+    assert.equal(traceNormalized.run_id, traceRaw.run_id);
+    assert.equal(traceNormalized.event_sequence, traceRaw.event_sequence);
+    const normalizedNodes = traceNormalized.elements.filter(element => element.group === 'nodes');
+    assert.equal(normalizedNodes.find(element => element.data.kind === 'tool_call' && element.data.actor === 'chief').data.size, 'large');
+    assert.equal(normalizedNodes.find(element => element.data.kind === 'tool_call' && element.data.actor?.startsWith('worker-')).data.size, 'small');
+    const activity = traceNormalized.elements.find(element => element.group === 'edges' && element.data.kind === 'has_activity');
+    assert.ok(activity.classes.split(/\s+/).includes('observed'));
+    const readTrace = () => page.evaluate(() => window.__decisionTrace.elements().map(element => ({
+      group: element.group(), data: element.data(), classes: element.classes(),
+    })));
+    const renderedTrace = normalize(await readTrace()).map(element => {
+      if (element.group === 'nodes') delete element.data.display_label;
+      return element;
+    });
+    assert.deepEqual(renderedTrace, normalize(traceNormalized.elements));
+    const traceNodeCount = await page.evaluate(() => window.__decisionTrace.nodes().length);
+    assert.equal(await page.locator('#trace-table-body tr').count(), traceNodeCount);
+
+    await page.getByLabel('Actor', { exact: true }).selectOption('chief');
+    const chiefActors = await page.evaluate(() => window.__decisionTrace.nodes().map(node => node.data('actor')));
+    assert.ok(chiefActors.length > 0 && chiefActors.every(actor => actor === 'chief'));
+    const chiefRows = await page.locator('#trace-table-body tr').evaluateAll(rows => rows.map(row => row.cells[3].textContent));
+    assert.equal(chiefRows.length, chiefActors.length);
+    assert.ok(chiefRows.every(actor => actor === 'chief'));
+    await page.getByLabel('Actor', { exact: true }).selectOption('');
+    await page.waitForFunction(count => window.__decisionTrace.nodes().length === count, traceNodeCount);
+    const traceNodeButton = page.locator('#trace-table-body .trace-node-button').first();
+    const selectedLabel = await traceNodeButton.textContent();
+    await traceNodeButton.click();
+    const traceDetails = await page.locator('#trace-details').textContent();
+    assert.equal(JSON.parse(traceDetails).label, selectedLabel);
+    assert.equal(await page.locator('#trace-details script, #trace-details img').count(), 0);
+    assert.deepEqual(errors, []);
     await page.goto(`${baseURL}/budget`, { waitUntil: 'networkidle' });
     await page.waitForSelector('.js-plotly-plot');
     assert.ok(await page.locator('.js-plotly-plot').count() > 0);

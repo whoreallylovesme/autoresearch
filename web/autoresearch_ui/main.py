@@ -27,7 +27,7 @@ from autoresearch_ui.auth import (
     prepare_storage_path,
 )
 from autoresearch_ui.figures import budget_figure
-from autoresearch_ui.views import format_money, graph_elements, hypothesis_counts, semantic_table
+from autoresearch_ui.views import format_money, graph_elements, hypothesis_counts, semantic_table, trace_elements
 
 STORAGE_PATH = prepare_storage_path()
 os.environ["NICEGUI_STORAGE_PATH"] = str(STORAGE_PATH)
@@ -207,6 +207,27 @@ async def internal_graph_elements() -> JSONResponse:
     return JSONResponse(graph_elements(await runtime.get("graph")))
 
 
+async def decision_trace_snapshot() -> Any:
+    try:
+        return await runtime.get("trace/graph")
+    except (RuntimeError, httpx.HTTPError, ValueError):
+        raise StarletteHTTPException(
+            status_code=502,
+            detail="Runtime decision trace unavailable",
+            headers=NO_STORE,
+        ) from None
+
+
+@app.get("/runtime/trace/graph")
+async def runtime_trace_graph() -> JSONResponse:
+    return JSONResponse(await decision_trace_snapshot(), headers=NO_STORE)
+
+
+@app.get("/internal/trace/elements")
+async def internal_trace_elements() -> JSONResponse:
+    return JSONResponse(trace_elements(await decision_trace_snapshot()), headers=NO_STORE)
+
+
 @app.get("/runtime/events/stream")
 async def runtime_events(request: Request) -> Response:
     session_id = request.session["id"]
@@ -297,7 +318,7 @@ async def shell(title: str) -> Any:
     ui.add_head_html('<script src="/static/live.js" defer></script>')
     ui.add_head_html('<script src="/static/cytoscape.min.js" defer></script>')
     ui.add_head_html('<script src="/static/graph.js" defer></script>')
-    ui.add_head_html("<title>AutoResearch Control Center</title>")
+    ui.run_javascript(f"document.title = {json.dumps(f'{title} | AutoResearch Control Center')}")
     ui.link("Skip to research content", "#main-content").classes("skip-link")
     with ui.header().classes("bg-slate-950 text-white shadow-lg"):
         ui.label("AUTORESEARCH").classes("text-lg font-bold tracking-widest")
@@ -306,6 +327,7 @@ async def shell(title: str) -> Any:
                 ("Overview", "/"),
                 ("Fleet", "/agents"),
                 ("Graph", "/graph"),
+                ("Trace", "/trace"),
                 ("Budget", "/budget"),
                 ("Experiments", "/experiments"),
                 ("Events", "/events"),
@@ -323,7 +345,7 @@ async def shell(title: str) -> Any:
         .classes("w-full max-w-[1600px] mx-auto p-4 live-panel")
     )
     with main:
-        ui.label(title).classes("text-3xl font-bold mb-4")
+        ui.html(f'<h1 class="text-3xl font-bold mb-4">{html.escape(title)}</h1>', sanitize=False)
     ui.run_javascript("setTimeout(() => window.AutoResearchLive?.initializeVisibility(), 0)")
     return main
 
@@ -528,6 +550,88 @@ async def agents_page() -> None:
 
         await refresh()
         ui.timer(5.0, refresh)
+
+
+@ui.page("/trace")
+async def trace_page() -> None:
+    main = await shell("Decision trace")
+    ui.add_head_html('<script src="/static/trace.js" defer></script>')
+    with main:
+        ui.label(
+            "Follow required research dependencies and observed agent activity. "
+            "Observed activity does not imply causation."
+        ).classes("muted max-w-5xl")
+        ui.html(
+            """
+            <div class="trace-toolbar" role="group" aria-label="Decision trace filters">
+              <div class="trace-control">
+                <label for="trace-actor-filter">Actor</label>
+                <select id="trace-actor-filter"><option value="">All actors</option></select>
+              </div>
+              <div class="trace-control">
+                <label for="trace-status-filter">Status</label>
+                <select id="trace-status-filter"><option value="">All statuses</option></select>
+              </div>
+              <div class="trace-control">
+                <label for="trace-dead-filter">Dead state</label>
+                <select id="trace-dead-filter">
+                  <option value="">All dead states</option>
+                  <option value="true">Dead</option>
+                  <option value="false">Active</option>
+                </select>
+              </div>
+              <div class="trace-control">
+                <label for="trace-success-filter">Success path</label>
+                <select id="trace-success-filter">
+                  <option value="">All paths</option>
+                  <option value="true">On success path</option>
+                  <option value="false">Off success path</option>
+                </select>
+              </div>
+            </div>
+            <div class="trace-toolbar" role="group" aria-label="Decision trace graph controls">
+              <button id="trace-zoom-in" type="button">Zoom in</button>
+              <button id="trace-zoom-out" type="button">Zoom out</button>
+              <button id="trace-fit" type="button">Fit graph</button>
+            </div>
+            <p id="trace-status" role="status" aria-live="polite"></p>
+            <div class="trace-overview">
+              <figure class="trace-figure" aria-describedby="trace-legend">
+                <figcaption>Decision trace visualization</figcaption>
+                <div id="decision-trace" role="img"
+                  aria-label="Decision trace graph. Equivalent keyboard-accessible node details follow in the table.">
+                </div>
+                <ul id="trace-legend" class="trace-legend">
+                  <li>Solid arrows show dependency/required relationships.</li>
+                  <li>Dotted arrows show observed activity, not causation.</li>
+                  <li>Success path: Operational completion only—not scientific truth.</li>
+                  <li>Node labels include status and success-path text; borders and color reinforce state.</li>
+                </ul>
+              </figure>
+              <section class="panel" aria-labelledby="trace-details-title">
+                <h2 id="trace-details-title">Node details</h2>
+                <pre id="trace-details" class="code-block">Select a graph node or table node name
+                  to inspect its details.</pre>
+              </section>
+            </div>
+            <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="trace-table-caption">
+              <table style="--label-1: 'Node'; --label-2: 'Kind'; --label-3: 'Status'; --label-4: 'Actor';
+                --label-5: 'Task'; --label-6: 'Tool'; --label-7: 'Dead state'; --label-8: 'Success path';">
+                <caption id="trace-table-caption">Decision trace nodes</caption>
+                <thead><tr>
+                  <th scope="col">Node</th><th scope="col">Kind</th><th scope="col">Status</th>
+                  <th scope="col">Actor</th><th scope="col">Task</th><th scope="col">Tool</th>
+                  <th scope="col">Dead state</th><th scope="col">Success path</th>
+                </tr></thead>
+                <tbody id="trace-table-body">
+                  <tr><td colspan="8">No decision trace data is available yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            """,
+            sanitize=False,
+        )
+        ui.run_javascript("window.initDecisionTrace()")
 
 
 @ui.page("/graph")

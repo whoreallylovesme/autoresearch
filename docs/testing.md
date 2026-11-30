@@ -62,11 +62,27 @@ This target does not replace the Go/Python suites or live browser/Compose accept
 | `make test` | Go unit tests for 256-bit generation and no-overwrite behavior, strict token parsing/file ownership/modes, constant-time digest comparison, CLI bearer attachment and offline `init`/`validate`, exact `GET /healthz`, and authentication of every API/metrics/unknown route before body processing. |
 | `make test-integration` | Real daemon fail-closed startup before state/listener creation, public health versus protected routes, wrong/malformed/duplicate credentials, authenticated daemon/CLI research and recovery, and REST/SSE redirect refusal without token leakage. |
 | `make web-test` | UI credential loading and fixed-length comparison, login body bounds and throttling, accessible fixed-redirect login, finite server-side cookie/session attributes, independent startup-secret invalidation, Host/Origin/WebSocket enforcement, expiry/logout callback and client revocation, SSE cancellation, and backend bearer/cursor validation. |
-| `make browser-test` | Real Chromium anonymous redirect, failed and successful login, password-field behavior, no token in cookies or Web Storage, authenticated dashboards/chat, logout revocation of another connected client, and protected UI/API proxy responses. |
+| `make browser-test` | Node trace/live-event tests; mock-runtime Chromium trace interactions; real full-research Chromium anonymous redirect, login, token isolation, decision/scientific graphs, dashboards/chat, logout revocation, and protected UI/API proxy responses. |
 | `make compose-test` | Real Compose startup through the short-lived secret bootstrap, loopback health checks, and an authenticated research run using generated ephemeral credentials by default. |
 | `make native-kimi-test` | Native transport isolation plus authenticated daemon CLI operations and an explicit unauthenticated API `401`, without OAuth or model prompts. |
 
 Run the targets relevant to a change; a documentation update alone is not evidence that this acceptance matrix has passed.
+
+## Decision trace acceptance
+
+The decision-trace implementation has focused race-enabled Go, Python, Node, mock-runtime Chromium, and real-daemon Chromium coverage. Verification results are recorded in `docs/progress.md`.
+
+Required coverage is:
+
+- exactly one sanitized `agent.tool_called` after successful, failed, and unknown-tool dispatcher returns; unchanged original results/errors; exact payload allowlist; domain-before-tool ordering; proven-only task links; no failed-create phantom task; and exclusion of pre-dispatch permission/malformed-JSON rejection;
+- durable `task.cancelled` across reload where the harness supports it, without historical backfill;
+- deterministic merge through multiple dependencies, recovered failure, recursive `dependency_dead`, terminal non-verified experiments, failed/successful tool semantics, and all success-path gates and activity/tool exclusions;
+- zero-task/zero-experiment completion invariants, old structural-only history, snapshot-only experiments with execution disabled, and snapshot-truthful statuses;
+- cycle, self-dependency, missing dependency, malformed input, first-wins identical event IDs, conflicting duplicate event IDs, and lexicographically sorted deterministic output;
+- authenticated `GET /api/v1/trace/graph`, raw/normalized UI proxy authentication and error mapping, unchanged scientific `/graph` behavior, safe text normalization, filters/details/semantic-table parity, and accessibility;
+- live refresh coalescing, stale `event_sequence` suppression, empty/error states, navigation, and real-browser rendering/interactions using the existing credential-free mock conventions.
+
+Use `make test` for integrated Go race coverage and `make web-lint web-test` for Python static/unit checks. `make browser-test` runs the Node live-update tests, mock-runtime trace browser acceptance, and the authenticated real-daemon full-research browser flow. No acceptance path requires paid model prompts, provider credentials, or subscription OAuth.
 
 ## Integration recovery test
 

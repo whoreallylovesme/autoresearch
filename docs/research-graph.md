@@ -18,6 +18,12 @@ Every node has a stable ID, run ID, author, type, status, description, timestamp
 
 Node and edge types are validated, references must exist in the same research namespace, and self-contradictory transitions require a new revision and explanation. Multiple contradictory claims coexist with provenance. Deletion is represented as tombstoning, not history erasure.
 
+## Decision trace is a separate projection
+
+The approved branch design exposes the operational decision trace at `GET /api/v1/trace/graph` and `/trace`; this scientific graph remains at `GET /api/v1/graph` and `/graph`. The trace is derived from events and snapshots rather than adding operational activity to scientific nodes.
+
+A trace `has_activity` edge is an observed task/run association, not causal proof. A successful tool call does not verify a hypothesis, experiment, claim, or conclusion. Likewise, the trace `success_path` means operational completion only, not scientific truth. Scientific evidence, contradiction, provenance, and verifier-gated transitions continue to use the contracts on this page. See [the decision trace guide](decision-graph.md); integrated acceptance is tracked separately.
+
 ## Queries and UI
 
 Storage supports nodes by status, author, direction, and task; incident edges; evidence chains; and timeline snapshots. The API emits graph revision numbers so live clients can apply updates without losing ordering. Pan, zoom, filtering, and timeline are projections of this data.

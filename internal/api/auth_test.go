@@ -69,6 +69,7 @@ func TestEveryRouteRequiresAuthenticationBeforeRoutingOrBodyWork(t *testing.T) {
 		{method: http.MethodGet, path: "/api/v1/events/stream"},
 		{method: http.MethodGet, path: "/api/v1/report"},
 		{method: http.MethodGet, path: "/api/v1/graph"},
+		{method: http.MethodGet, path: "/api/v1/trace/graph"},
 		{method: http.MethodGet, path: "/api/v1/papers"},
 		{method: http.MethodGet, path: "/api/v1/experiments"},
 		{method: http.MethodGet, path: "/api/v1/playback"},
