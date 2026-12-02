@@ -63,6 +63,18 @@ Only the `GET /health` path is the public UI health endpoint. The UI also expose
 
 All research views and controls require a valid UI session. The single operator identity does not grant models or agents access to the UI token, and displayed logs or external content remain escaped as untrusted text.
 
+## Decision trace view (branch design)
+
+The approved branch adds `/trace` as a separate operational view and navigation destination; `/graph` remains the scientific graph. The Python backend exposes authenticated `GET /runtime/trace/graph` as the raw daemon proxy and `GET /internal/trace/elements` for normalized Cytoscape elements. These routes use the existing server-side Bearer, session, and error-mapping boundaries and never disclose the daemon token to browser code. This section specifies the contract and does not claim integrated browser acceptance.
+
+The view uses the existing vendored Cytoscape library. Research, task, experiment, conclusion, and Chief tool-decision nodes are large; worker tool-decision nodes are small. Status and dead state appear in text as well as color. The legend distinguishes solid dependency/required edges from dotted `has_activity` edges, explicitly describing activity as observed association rather than causation.
+
+The **actor, status, dead, and success** filters operate on the same response as node details and an accessible semantic table of all filtered nodes. Success means membership in `success_path`, not scientific correctness. Pan, zoom, fit, labelled keyboard-accessible controls, visible focus, responsive layout, and useful empty/error states are required. Untrusted labels, statuses, and details render as text, never HTML. Malformed payloads normalize into safe empty/error states without untrusted HTML.
+
+Live `agent.tool_called` and other relevant domain events trigger refresh. Refreshes coalesce to at most one active request plus one queued request. A stale response is ignored rather than allowing an older `event_sequence` to replace a newer applied view. No `until` parameter or trace playback is included in this slice; existing event playback remains a separate view.
+
+The trace shows sanitized tool outcomes, not private reasoning traces. It does not expose raw tool arguments/results or synthesize decisions for historical runs. See [the decision trace guide](../docs/decision-graph.md) for API and dead-branch semantics.
+
 ## Real-time contract and revocation
 
 The browser loads an authenticated UI snapshot, then consumes same-origin SSE by per-run sequence. Reconnect uses `Last-Event-ID`; a sequence gap triggers snapshot reconciliation. Controls are REST operations and return durable operation IDs. The UI does not infer success before the runtime commits it.

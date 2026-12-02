@@ -50,6 +50,29 @@ func (r *Runtime) Definitions(agentID string) []provider.ToolDefinition {
 }
 
 func (r *Runtime) Execute(ctx context.Context, agentID, name string, arguments json.RawMessage) (json.RawMessage, error) {
+	r.mu.Lock()
+	r.activeToolDispatches++
+	taskID := r.captureToolTaskIDLocked(agentID, name, arguments)
+	r.mu.Unlock()
+	result, err := r.executeDispatcher(ctx, agentID, name, arguments)
+	if r.afterToolDispatch != nil {
+		r.afterToolDispatch(name)
+	}
+	if created := createdToolTaskID(name, result, err); created != "" {
+		taskID = created
+	}
+	outcome := "succeeded"
+	if err != nil {
+		outcome = "failed"
+	}
+	r.mu.Lock()
+	r.recordEventLocked("agent.tool_called", agentID, taskID, map[string]string{"tool": implementedToolName(name), "outcome": outcome})
+	r.activeToolDispatches--
+	r.mu.Unlock()
+	return result, err
+}
+
+func (r *Runtime) executeDispatcher(ctx context.Context, agentID, name string, arguments json.RawMessage) (json.RawMessage, error) {
 	if handled, result, err := r.executeExecutionTool(ctx, agentID, name, arguments); handled {
 		return result, err
 	}
@@ -145,8 +168,14 @@ func (r *Runtime) Execute(ctx context.Context, agentID, name string, arguments j
 		if err := decode(arguments, &input); err != nil {
 			return nil, err
 		}
-		if err := r.scheduler.Cancel(input.TaskID); err != nil {
+		transitioned, err := r.scheduler.Cancel(input.TaskID)
+		if err != nil {
 			return nil, err
+		}
+		if transitioned {
+			r.mu.Lock()
+			r.persistTaskEventLocked(input.TaskID, "task.cancelled", agentID, nil)
+			r.mu.Unlock()
 		}
 		return json.RawMessage(`{"cancelled":true}`), nil
 	case "send_message":
@@ -168,6 +197,51 @@ func (r *Runtime) Execute(ctx context.Context, agentID, name string, arguments j
 		return json.Marshal(map[string]string{"message_id": message.ID})
 	default:
 		return nil, fmt.Errorf("tool %s is not available in the minimal runtime", name)
+	}
+}
+
+func (r *Runtime) captureToolTaskIDLocked(agentID, name string, arguments json.RawMessage) string {
+	switch name {
+	case "submit_finding", "submit_criticism", "reprioritize_task", "cancel_task":
+		var input struct {
+			TaskID string `json:"task_id"`
+		}
+		if json.Unmarshal(arguments, &input) == nil {
+			if _, ok := r.scheduler.Get(input.TaskID); ok {
+				return input.TaskID
+			}
+		}
+	}
+	if current := r.agents[agentID]; current != nil && current.status.CurrentTask != "" {
+		if _, ok := r.scheduler.Get(current.status.CurrentTask); ok {
+			return current.status.CurrentTask
+		}
+	}
+	return ""
+}
+
+func createdToolTaskID(name string, result json.RawMessage, executeErr error) string {
+	if executeErr != nil || (name != "create_task" && name != "delegate_task") {
+		return ""
+	}
+	var created struct {
+		TaskID string `json:"task_id"`
+	}
+	if json.Unmarshal(result, &created) == nil {
+		return created.TaskID
+	}
+	return ""
+}
+
+func implementedToolName(name string) string {
+	switch name {
+	case "create_task", "delegate_task", "query_knowledge", "submit_finding", "submit_criticism",
+		"get_budget_status", "finalize_research", "list_agents", "get_agent_status", "reprioritize_task",
+		"cancel_task", "send_message", "search_papers", "read_paper", "register_hypothesis",
+		"request_experiment", "request_verification", "inspect_artifact":
+		return name
+	default:
+		return "unknown"
 	}
 }
 

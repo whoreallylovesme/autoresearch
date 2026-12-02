@@ -3,7 +3,7 @@
     'research.created', 'research.started', 'research.paused', 'research.resumed',
     'research.finalizing', 'research.completed', 'research.failed', 'research.cancelled',
     'agent.spawned', 'agent.heartbeat', 'agent.message', 'agent.tool_called', 'agent.failed',
-    'task.created', 'task.started', 'task.delegated', 'task.completed', 'task.failed', 'task.recovered',
+    'task.created', 'task.started', 'task.delegated', 'task.completed', 'task.failed', 'task.cancelled', 'task.recovered',
     'hypothesis.proposed', 'hypothesis.supported', 'hypothesis.refuted', 'hypothesis.verified',
     'paper.discovered', 'paper.downloaded', 'paper.analyzed', 'finding.submitted',
     'experiment.created', 'experiment.started', 'experiment.completed', 'experiment.failed',
@@ -17,6 +17,13 @@
   let terminal = false;
   let visibilityPanel = null;
   let documentListenerAdded = false;
+  const traceEventTypes = new Set([
+    'research.created', 'research.started', 'research.paused', 'research.resumed',
+    'research.finalizing', 'research.completed', 'research.failed', 'research.cancelled',
+    'agent.spawned', 'agent.tool_called', 'agent.failed',
+    'task.created', 'task.started', 'task.delegated', 'task.completed', 'task.failed', 'task.cancelled', 'task.recovered',
+    'experiment.created', 'experiment.started', 'experiment.completed', 'experiment.failed', 'finding.submitted'
+  ]);
 
   function setLiveStatus(value) {
     const status = document.getElementById('live-status');
@@ -49,6 +56,9 @@
     appendEvent(payload);
     if (typeof window.refreshResearchGraph === 'function' && !payload.type.startsWith('agent.heartbeat')) {
       window.refreshResearchGraph();
+    }
+    if (traceEventTypes.has(payload.type) && typeof window.refreshDecisionTrace === 'function') {
+      window.refreshDecisionTrace();
     }
   }
 

@@ -757,3 +757,66 @@ def test_login_rotates_session_and_denies_prelogin_cookie(monkeypatch):
         main.session_clients.clear()
         if old_session_id:
             main.cancel_session_streams(old_session_id)
+
+
+def test_trace_routes_require_auth_and_expose_raw_and_normalized_graphs(monkeypatch):
+    snapshot = {
+        "schema_version": 1,
+        "run_id": "run-proxy",
+        "event_sequence": 9,
+        "nodes": [{"id": "research", "kind": "research", "label": "Research", "status": "running"}],
+        "edges": [],
+        "success_path": {"node_ids": ["research"], "edge_ids": []},
+    }
+    paths = []
+
+    async def get(path):
+        paths.append(path)
+        return snapshot
+
+    monkeypatch.setattr(main.runtime, "get", get)
+    anonymous = client()
+    assert anonymous.get("/trace", follow_redirects=False).status_code == 303
+    for path in ["/runtime/trace/graph", "/internal/trace/elements"]:
+        denied = anonymous.get(path, headers={"Accept": "application/json"})
+        assert denied.status_code == 401
+        assert denied.json() == {"detail": "Authentication required"}
+
+    test_client = client()
+    login(test_client)
+    raw_response = test_client.get("/runtime/trace/graph")
+    normalized_response = test_client.get("/internal/trace/elements")
+
+    assert raw_response.status_code == 200
+    assert raw_response.json() == snapshot
+    assert raw_response.headers["cache-control"] == "no-store"
+    assert normalized_response.status_code == 200
+    assert normalized_response.json() == main.trace_elements(snapshot)
+    assert normalized_response.headers["cache-control"] == "no-store"
+    assert paths == ["trace/graph", "trace/graph"]
+
+
+@pytest.mark.parametrize("path", ["/runtime/trace/graph", "/internal/trace/elements"])
+@pytest.mark.parametrize(
+    "error",
+    [
+        RuntimeError("upstream credential must not leak"),
+        httpx.ConnectError("upstream credential must not leak"),
+        ValueError("malformed upstream JSON"),
+    ],
+)
+def test_trace_routes_map_upstream_errors_without_leaking_details(monkeypatch, path, error):
+    async def fail(_):
+        raise error
+
+    monkeypatch.setattr(main.runtime, "get", fail)
+    test_client = client()
+    login(test_client)
+
+    response = test_client.get(path)
+
+    assert response.status_code == 502
+    assert response.json() == {"detail": "Runtime decision trace unavailable"}
+    assert response.headers["cache-control"] == "no-store"
+    assert "credential" not in response.text
+    assert "malformed" not in response.text

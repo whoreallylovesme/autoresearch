@@ -25,26 +25,28 @@ type instance struct {
 }
 
 type Runtime struct {
-	mu            sync.Mutex
-	configuration *config.Config
-	scheduler     *scheduler.Scheduler
-	budget        *budget.Manager
-	agents        map[string]*instance
-	status        Status
-	findings      []Finding
-	messages      []messaging.Message
-	events        []Event
-	report        string
-	persistence   *runtimePersistence
-	recovered     bool
-	persistentErr error
-	science       *runtimeScience
-	execution     *runtimeExecution
-	nextTask      uint64
-	nextFinding   uint64
-	workers       sync.WaitGroup
-	cancel        context.CancelFunc
-	resume        chan struct{}
+	mu                   sync.Mutex
+	configuration        *config.Config
+	scheduler            *scheduler.Scheduler
+	budget               *budget.Manager
+	agents               map[string]*instance
+	status               Status
+	findings             []Finding
+	messages             []messaging.Message
+	events               []Event
+	report               string
+	persistence          *runtimePersistence
+	recovered            bool
+	persistentErr        error
+	science              *runtimeScience
+	execution            *runtimeExecution
+	nextTask             uint64
+	nextFinding          uint64
+	activeToolDispatches uint64
+	afterToolDispatch    func(string)
+	workers              sync.WaitGroup
+	cancel               context.CancelFunc
+	resume               chan struct{}
 }
 
 func New(configuration *config.Config, factory ProviderFactory) (*Runtime, error) {
@@ -261,6 +263,12 @@ func (r *Runtime) Events() []Event {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return append([]Event(nil), r.events...)
+}
+
+func (r *Runtime) StreamSnapshot() ([]Event, State, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]Event(nil), r.events...), r.status.State, r.activeToolDispatches > 0
 }
 
 func (r *Runtime) Messages() []messaging.Message {

@@ -36,6 +36,7 @@ The Go daemon owns all writes to runtime state. The CLI and Python web applicati
 | Executor | Isolated jobs, logs, cancellation, resources | Verification decisions |
 | Verifier | Objective criteria and signed result records | Experiment implementation |
 | Event store | Ordered append-only audit records | All current-state queries |
+| Decision trace | Deterministic read-only operational projection | Scientific truth, private reasoning, new storage |
 | API | Versioned contracts, controls and event streaming | Direct storage mutation |
 
 ## State model
@@ -43,6 +44,12 @@ The Go daemon owns all writes to runtime state. The CLI and Python web applicati
 SQLite holds transactional current-state snapshots for schedulable and queryable entities, plus an append-only event log in the same transactions. Events provide audit, replay, metrics, and UI updates; snapshots avoid rebuilding every scheduler query from history. Large logs, PDFs, code, and reports are content-addressed files referenced by checksum.
 
 A research run has one immutable configuration snapshot. Each agent receives only the credentials required for its provider, never a shared host credential bundle.
+
+## Decision trace projection
+
+The approved branch design derives `GET /api/v1/trace/graph` from ordered events and current snapshots. It does not add tables, migrations, a write path, or another telemetry backend. Historical runs retain their structural projection without synthetic tool decisions, and snapshot-only experiments remain visible.
+
+The trace is separate from the scientific graph at `GET /api/v1/graph`. Its `has_activity` edges are observed task/run associations, not causal evidence. Its optional `success_path` certifies only completed operational invariants; it excludes tool activity and is not scientific truth. See [the decision trace guide](decision-graph.md) and [ADR 0008](adr/0008-decision-trace-projection.md) for the contract, validation, and dead-branch semantics. This documentation does not claim integrated acceptance.
 
 ## Lifecycles
 

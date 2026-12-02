@@ -119,11 +119,43 @@ func TestCancellationRejectsLeaseAndStaleResult(t *testing.T) {
 	s := scheduler.New(1, time.Minute)
 	submit(t, s, scheduler.Task{ID: "task", Role: "worker"})
 	lease, _ := s.Lease(context.Background(), scheduler.Worker{ID: "w", Roles: []string{"worker"}})
-	if err := s.Cancel("task"); err != nil {
+	transitioned, err := s.Cancel("task")
+	if err != nil {
 		t.Fatal(err)
+	}
+	if !transitioned {
+		t.Fatal("Cancel() transitioned = false, want true")
 	}
 	if err := s.Complete(lease.ID, lease.FencingToken, scheduler.Result{}); !errors.Is(err, scheduler.ErrStaleLease) {
 		t.Fatalf("completion error = %v", err)
+	}
+}
+
+func TestCancelDoesNotReportTransitionForTerminalTasks(t *testing.T) {
+	for _, state := range []scheduler.State{scheduler.StateCompleted, scheduler.StateFailed, scheduler.StateCancelled} {
+		t.Run(string(state), func(t *testing.T) {
+			s := scheduler.New(1, time.Minute)
+			if err := s.RestoreTasks([]scheduler.Task{{ID: "task", Role: "worker", State: state}}); err != nil {
+				t.Fatal(err)
+			}
+			transitioned, err := s.Cancel("task")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if transitioned {
+				t.Fatalf("Cancel() transitioned = true for %s task", state)
+			}
+			task, _ := s.Get("task")
+			if task.State != state {
+				t.Fatalf("task state = %s, want %s", task.State, state)
+			}
+		})
+	}
+
+	s := scheduler.New(1, time.Minute)
+	transitioned, err := s.Cancel("missing")
+	if !errors.Is(err, scheduler.ErrTaskNotFound) || transitioned {
+		t.Fatalf("Cancel(missing) = %t, %v, want false, ErrTaskNotFound", transitioned, err)
 	}
 }
 

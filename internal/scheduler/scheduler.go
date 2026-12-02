@@ -320,15 +320,15 @@ func (s *Scheduler) Reprioritize(taskID string, priority int) error {
 	return nil
 }
 
-func (s *Scheduler) Cancel(taskID string) error {
+func (s *Scheduler) Cancel(taskID string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	task, ok := s.tasks[taskID]
 	if !ok {
-		return ErrTaskNotFound
+		return false, ErrTaskNotFound
 	}
 	if task.State == StateCompleted || task.State == StateFailed || task.State == StateCancelled {
-		return nil
+		return false, nil
 	}
 	if record, ok := s.leases[task.LeaseID]; ok && record.active {
 		record.active = false
@@ -336,7 +336,7 @@ func (s *Scheduler) Cancel(taskID string) error {
 	}
 	task.State = StateCancelled
 	task.LastError = "cancelled"
-	return nil
+	return true, nil
 }
 
 func (s *Scheduler) Get(taskID string) (Task, bool) {

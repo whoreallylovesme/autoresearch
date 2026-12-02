@@ -154,7 +154,7 @@ func (r *Runtime) applyDirective(text string) (string, error) {
 		if len(fields) != 2 {
 			return "", errors.New("cancel directive requires a task ID")
 		}
-		if err := r.scheduler.Cancel(fields[1]); err != nil {
+		if _, err := r.scheduler.Cancel(fields[1]); err != nil {
 			return "", err
 		}
 		return fmt.Sprintf("Task %s cancelled", fields[1]), nil

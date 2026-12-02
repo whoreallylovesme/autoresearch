@@ -1,6 +1,6 @@
 # Development Progress
 
-Last updated: 2026-11-27
+Last updated: 2026-11-30
 
 ## Current status
 
@@ -75,6 +75,16 @@ The control center, Go API, CLI, and deployment now require a shared high-entrop
 UI login uses expiring server-side NiceGUI sessions with independent startup signing secrets, finite SameSite=Strict cookies, bounded login throttling/body size, exact Host/Origin policies, callback/client/SSE revocation, and private storage. Token rotation uses a fresh bootstrap copy and coordinated daemon/UI restart. Production secrets are UID-owned with mode `0400` or `0600`; only daemon/UI receive them. `docs/adr/0007-single-operator-authentication.md` records the tradeoff.
 
 Verification includes Go startup/REST/SSE/redirect/ownership failures, Python session/CSRF/body-limits/revocation/lifecycle cases, browser login/logout and a second-client revocation flow, deployment shell suites, model cache regression, local-model execution, and both Compose profiles. Real `ui.run`, default Compose, and native Kimi Compose health and authenticated daemon checks passed. No external provider credentials or subscription-backed prompts were used. OIDC, RBAC, and a managed public HTTPS proxy remain outside this change.
+
+## Decision trace graph
+
+The runtime now records one sanitized `agent.tool_called` event after each normal `Runtime.Execute` return. Events contain only the implemented tool name (or `unknown`), `succeeded`/`failed`, actor, and a task association proven before dispatch or returned by successful task creation. Arguments, results, prompts, code, queries, error strings, provider data, and private reasoning are not recorded. Permission and malformed-JSON rejections before the dispatcher remain outside this telemetry boundary. `task.cancelled` is durable only for an actual scheduler transition; repeated or terminal no-op cancellation does not fabricate branch history.
+
+`GET /api/v1/trace/graph` projects sequenced events and current snapshots into a deterministic read-only DAG without new tables. Research, task, experiment, conclusion, and tool-call nodes use explicit containment, dependency, observed-activity, and completion-requirement edges. Multiple dependencies represent merges; failed/cancelled and terminal incomplete branches are marked dead with recursive dependency propagation. Recovered retries are not prematurely dead. The optional success path requires operational completion, completed tasks, verified experiments, and criticism; it excludes tool activity and is not a scientific-truth claim. Historical runs retain structural history without invented decisions.
+
+The authenticated `/trace` control-center page uses the existing Cytoscape asset with large milestones and Chief decisions, small worker decisions, dead/success filters, accessible node details and a semantic table, textual statuses, safe text rendering, and coalesced live refresh with per-run stale-sequence rejection. Terminal SSE waits for active tool dispatch wrappers and drains the final decision event before EOF. `/graph` remains the durable scientific research graph. `docs/decision-graph.md` and ADR 0008 document contracts and limitations.
+
+Verification on the VPS included the full Go race/integration/configuration suite, Python lint and 94 tests, six Node trace tests, mock-runtime and real-daemon Chromium trace acceptance, operator/deployment auth suites, all four deterministic research demos, local-model execution, Docker Compose, and native Kimi smoke without prompts. The real full-research browser check exercised both trace APIs and rendered a three-prerequisite merge, verified experiment, conclusion/success path, large Chief and small worker tool nodes, dotted activity edges, filters, and details. Independent package reviews, fix re-reviews, and the final whole-branch review approved the change with no remaining findings. No paid or subscription-backed model prompts were used.
 
 ## Handoff
 
